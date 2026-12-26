@@ -1,0 +1,8 @@
+# These files decide what may merge, so changes to them wait for a person.
+/.github/ @guamboy
+.claude/ @guamboy
+CLAUDE.md @guamboy
+AGENTS.md @guamboy
+.mcp.json @guamboy
+/scripts/gate.mjs @guamboy
+/test/gate.test.mjs @guamboy

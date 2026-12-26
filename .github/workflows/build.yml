@@ -1,0 +1,64 @@
+name: Build from issue
+
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  build:
+    # Only the owner's own issues: on a public repo anyone can write an issue.
+    if: >-
+      github.event.label.name == 'build' &&
+      github.event.issue.user.login == github.repository_owner &&
+      github.event.sender.login == github.repository_owner &&
+      vars.PIPELINE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write # lets the action act as the Claude GitHub App
+    env:
+      BRANCH: claude/issue-${{ github.event.issue.number }}-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - run: git switch -c "$BRANCH"
+      # No github_token here: a PR opened with the default token would not start the checks.
+      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Implement issue #${{ github.event.issue.number }} in this repository, following CLAUDE.md.
+
+            You are on branch ${{ env.BRANCH }}. Write the change and its tests, and run `npm test` until it passes.
+            Commit, then run `git push origin ${{ env.BRANCH }}`.
+            Open a pull request into main with `gh pr create`. Its body starts with
+            "Closes #${{ github.event.issue.number }}", then says what changed and how it was tested.
+            Do not change pipeline files. If the issue cannot be done as written, open no pull request and explain why.
+
+            Issue title: ${{ github.event.issue.title }}
+
+            ${{ github.event.issue.body }}
+          claude_args: |
+            --max-turns 60
+            --allowedTools "Read,Glob,Grep,Edit,Write,Bash(npm test),Bash(node --test:*),Bash(git status:*),Bash(git diff:*),Bash(git add:*),Bash(git commit:*),Bash(git push origin:*),Bash(gh pr create:*)"
+      - name: Report if no pull request was opened
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$(gh pr list --head "$BRANCH" --state all --json number --jq length)" = 0 ]; then
+            gh issue comment "$ISSUE" --body "No pull request was opened. See $RUN_URL"
+            exit 1
+          fi

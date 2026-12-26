@@ -1,0 +1,6 @@
+node_modules/
+data/
+.env*
+*.log
+Screenshot*.png
+.claude/settings.local.json
