@@ -22,7 +22,7 @@ npm start
 npm test
 ```
 
-`GET /entries` lists entries. `POST /entries` takes `name`, `email` and `message`. Use made-up data only.
+`GET /entries` lists entries. `POST /entries` takes `name`, `email` and `message`. Use made-up data only, never real details.
 
 ## Status
 
